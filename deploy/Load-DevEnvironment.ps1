@@ -26,6 +26,7 @@ foreach ($rawLine in Get-Content -LiteralPath $envFile) {
 }
 
 $required = @(
+    'SAAS_VM_BIND_IP',
     'SAAS_MYSQL_ROOT_PASSWORD',
     'SAAS_DB_APP_PASSWORD',
     'SAAS_DB_ADMIN_PASSWORD',
@@ -53,8 +54,23 @@ $variables['SPRING_RABBITMQ_USERNAME'] = 'saas'
 $variables['SPRING_RABBITMQ_PASSWORD'] = $values['SAAS_RABBITMQ_PASSWORD']
 $variables['SPRING_CLOUD_NACOS_DISCOVERY_USERNAME'] = 'nacos'
 $variables['SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD'] = $values['SAAS_NACOS_ADMIN_PASSWORD']
-$variables['SPRING_CLOUD_NACOS_DISCOVERY_IP'] = '127.0.0.1'
-$variables['SERVER_ADDRESS'] = '127.0.0.1'
+$nacosServerHost = [string]$values['SAAS_VM_BIND_IP']
+if ([string]::IsNullOrWhiteSpace($nacosServerHost)) {
+    throw '开发环境密钥文件缺少 SAAS_VM_BIND_IP，无法定位 VM 服务和中间件。'
+}
+$route = Find-NetRoute -RemoteIPAddress $nacosServerHost -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -and $_.IPAddress -ne '127.0.0.1' } |
+    Select-Object -First 1
+if (-not $route) {
+    throw "无法确定连接开发 VM $nacosServerHost 时使用的本机网卡地址。"
+}
+$localServiceIp = [string]$route.IPAddress
+$variables['SAAS_MYSQL_HOST'] = $nacosServerHost
+$variables['SPRING_REDIS_HOST'] = $nacosServerHost
+$variables['SPRING_RABBITMQ_HOST'] = $nacosServerHost
+$variables['SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR'] = "$($nacosServerHost):8848"
+$variables['SPRING_CLOUD_NACOS_DISCOVERY_IP'] = $localServiceIp
+$variables['SERVER_ADDRESS'] = $localServiceIp
 
 foreach ($entry in $variables.GetEnumerator()) {
     [System.Environment]::SetEnvironmentVariable($entry.Key, $entry.Value, 'User')
@@ -76,4 +92,4 @@ namespace Saas {
 $broadcastResult = [IntPtr]::Zero
 [void][Saas.EnvironmentBroadcast]::SendMessageTimeout([IntPtr]0xffff, 0x001A, [IntPtr]::Zero, 'Environment', 0x0002, 5000, [ref]$broadcastResult)
 
-Write-Output '开发环境变量已加载到当前 PowerShell 和当前 Windows 用户。重新启动 IDEA 后会自动读取。'
+Write-Output "开发环境变量已加载：VM 中间件地址 $nacosServerHost，本机 IDEA 服务地址 $localServiceIp。完全退出并重新启动 IDEA 后生效。"

@@ -16,13 +16,15 @@
 - Linux 主机已安装 Java 17、Docker Engine/Compose 与 systemd。
 - MySQL、Redis、Nacos、RabbitMQ 已运行，并已完成项目数据库初始化。
 - 在本地按需复制 `config/*.env.example` 并填入目标主机地址与凭据；真实环境文件不得提交到仓库。
-- Compose 端口默认只绑定 `127.0.0.1`。确需远程访问时，显式设置 `SAAS_BIND_HOST` 并配置防火墙访问范围。
+- Compose 端口默认只绑定 `127.0.0.1`。Windows/IDEA 与 VM 混合运行时，VM 的 `.env` 中 `SAAS_BIND_HOST` 应设为 VM 可从宿主机访问的 VMnet 地址，仅在该网卡上提供服务。
 - 生成随机环境密钥可使用 `scripts/generate-dev-secrets.sh`。该脚本拒绝覆盖已有文件；密码轮换应按目标环境的运维流程完成。
 - systemd 环境变量文件应限制为仅管理员可读，例如 `root:root` 和 `0600`。
 
 ## 安装和服务管理
 
-部署包中准备好所需 JAR 后，在本目录执行：
+当前 systemd 服务包含网关、认证、用户、租户、课程、学习、考试、消息和平台运营。部署包中准备好所需 JAR 后，在本目录执行：
+
+网络地址统一约定：VM 上运行的 Java 服务绑定并注册为宿主机可访问的 VMnet 地址，Nacos 地址使用该 VM 地址；Windows/IDEA 服务通过宿主机 VMnet 地址绑定并注册，调用 VM 服务和中间件时使用 VM 地址。环境文件示例中的 `192.0.2.10` 是文档保留地址，使用前替换成自己的 VMnet 地址。Windows 环境由 `deploy/Load-DevEnvironment.ps1` 加载。VM 服务只绑定 VMnet 私网地址，不要改为 `0.0.0.0`；若 VMnet 地址变化，需同步更新 env 文件和 Windows 私有环境文件。
 
 ```bash
 sudo bash scripts/install.sh

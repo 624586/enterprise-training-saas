@@ -18,7 +18,7 @@ VALUES (900000000000010001, 900000000000010000, 'test.seed', 'true', NOW(), NOW(
 INSERT IGNORE INTO plan (id, name, min_seats, max_seats, price, months, features, status, create_time, update_time, deleted)
 VALUES (900000000000070001, '测试基础版', 1, 50, 980.00, 12, '课程/学习/测评/成长', 1, NOW(), NOW(), 0);
 INSERT IGNORE INTO subscription (id, tenant_id, plan_id, seats, start_time, end_time, status, create_time, update_time, deleted)
-VALUES (900000000000070002, 900000000000010000, 900000000000070001, 20, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, NOW(), NOW(), 0);
+VALUES (900000000000070002, 900000000000010000, 900000000000070001, 50, '2026-01-01 00:00:00', '2027-12-31 23:59:59', 1, NOW(), NOW(), 0);
 INSERT IGNORE INTO bill (id, tenant_id, order_id, subscription_id, amount, discount_amount, points_deduction, pay_amount, status, pay_time, create_time, update_time, deleted)
 VALUES (900000000000070003, 900000000000010000, 900000000000120001, 900000000000070002, 980.00, 100.00, 0.00, 880.00, 1, NOW(), NOW(), NOW(), 0);
 INSERT IGNORE INTO invite_code (id, tenant_id, code, department_id, role_id, max_times, used_times, expire_time, status, create_by, create_time, update_time, deleted)

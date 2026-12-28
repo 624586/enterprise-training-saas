@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-units=(saas-gateway saas-course saas-platform saas-auth saas-user saas-tenant)
+units=(saas-gateway saas-course saas-learning saas-exam saas-message saas-platform saas-auth saas-user saas-tenant)
 systemctl --no-pager --full status "${units[@]}" || true
 
 failed=0

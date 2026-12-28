@@ -68,7 +68,7 @@ else
   echo "警告：未找到 docker.service，请确认 Docker 已安装并开机自启"
 fi
 
-systemctl enable saas-tenant saas-user saas-auth saas-course saas-platform saas-gateway
+systemctl enable saas-tenant saas-user saas-auth saas-course saas-learning saas-exam saas-message saas-platform saas-gateway
 
 chown -R saas:saas "${APP_DIR}"
 chown root:root "${CONFIG_DIR}"/*.env

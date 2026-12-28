@@ -17,6 +17,9 @@ $deployJars = [ordered]@{
     "saas-user.jar" = "saas-user\target\saas-user.jar"
     "saas-tenant.jar" = "saas-tenant\target\saas-tenant.jar"
     "saas-course.jar" = "saas-course\target\saas-course.jar"
+    "saas-learning.jar" = "saas-learning\target\saas-learning.jar"
+    "saas-exam.jar" = "saas-exam\target\saas-exam.jar"
+    "saas-message.jar" = "saas-message\target\saas-message.jar"
     "saas-platform-ops.jar" = "saas-platform\target\saas-platform-ops.jar"
     "saas-gateway.jar" = "saas-gateway\target\saas-gateway.jar"
 }

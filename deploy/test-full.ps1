@@ -82,6 +82,7 @@ $adminAuth = @{ Authorization = "Bearer $($adminLogin.token)" }
 $employeeAuth = @{ Authorization = "Bearer $($employeeLogin.token)" }
 $adminH = @{ Authorization = "Bearer $($adminLogin.token)"; "tenant-id" = $TenantId }
 $employeeH = @{ Authorization = "Bearer $($employeeLogin.token)"; "tenant-id" = $TenantId }
+$script:baselinePoints = [long](Invoke-SaasApi -Method Get -Path "/ds/dashboard/tenant?recentDays=7" -Headers $adminH).totalPoints
 
 Run-Case "auth" "登录、权限树、权限校验、角色分页" {
     Assert-True (-not [string]::IsNullOrWhiteSpace($adminLogin.token)) "管理员登录失败"
@@ -159,19 +160,28 @@ Run-Case "user/org" "部门增改删、成员分页、邀请码入企、成员�
     $memberUpdated = Invoke-SaasApi -Method Put -Path "/us/members/$($employeeMember.id)" -Headers $adminH -Body @{ departmentId = $DepartmentId; roleId = $employeeMember.roleId; status = 1 }
     Assert-True ($memberUpdated -eq $true) "成员资料更新失败"
     $importPhone = "136" + (Get-Random -Minimum 10000000 -Maximum 99999999)
-    $importResult = Invoke-SaasApi -Method Post -Path "/us/members/import" -Headers $adminH -Body @{ departmentId = $DepartmentId; members = @(@{ name = "批量导入员工-$runTag"; phone = $importPhone; password = $Password }, @{ name = "批量导入员工2-$runTag"; phone = ("135" + (Get-Random -Minimum 10000000 -Maximum 99999999)); password = $Password }) }
+    $importPhone2 = "135" + (Get-Random -Minimum 10000000 -Maximum 99999999)
+    $importResult = Invoke-SaasApi -Method Post -Path "/us/members/import" -Headers $adminH -Body @{ departmentId = $DepartmentId; members = @(@{ name = "批量导入员工-$runTag"; phone = $importPhone; password = $Password }, @{ name = "批量导入员工2-$runTag"; phone = $importPhone2; password = $Password }) }
     Assert-True ($importResult.success -eq 2) "批量导入成员失败"
     # 通过导入员工自己的登录态获取 userId，不再调用已收紧的内部接口 /us/users/phone/**
     $importLogin = Invoke-SaasApi -Method Post -Path "/as/auth/login" -Body @{ phone = $importPhone; password = $Password }
     $importContext = Invoke-SaasApi -Method Get -Path "/as/auth/context" -Headers @{ Authorization = "Bearer $($importLogin.token)" }
     $importUser = @{ id = $importContext.userId }
+    $importLogin2 = Invoke-SaasApi -Method Post -Path "/as/auth/login" -Body @{ phone = $importPhone2; password = $Password }
+    $importContext2 = Invoke-SaasApi -Method Get -Path "/as/auth/context" -Headers @{ Authorization = "Bearer $($importLogin2.token)" }
     $membersAfterImport = Invoke-SaasApi -Method Get -Path "/us/members/page?pageNo=1&pageSize=100" -Headers $adminH
     $importMember = $membersAfterImport.list | Where-Object { [string]$_.userId -eq [string]$importUser.id } | Select-Object -First 1
     Assert-True ($null -ne $importMember) "批量导入成员未写入企业"
-    $reset = Invoke-SaasApi -Method Post -Path "/us/members/$($importMember.id)/reset-password" -Headers $adminH -Body @{ password = "654321" }
+    $importMember2 = $membersAfterImport.list | Where-Object { [string]$_.userId -eq [string]$importContext2.userId } | Select-Object -First 1
+    Assert-True ($null -ne $importMember2) "第二个批量导入成员未写入企业"
+    $resetPassword = "R$([Guid]::NewGuid().ToString('N').Substring(0, 12))a1!"
+    $reset = Invoke-SaasApi -Method Post -Path "/us/members/$($importMember.id)/reset-password" -Headers $adminH -Body @{ password = $resetPassword }
     Assert-True ($reset -eq $true) "重置成员密码失败"
-    $resetLogin = Invoke-SaasApi -Method Post -Path "/as/auth/login" -Body @{ phone = $importPhone; password = "654321" }
+    $resetLogin = Invoke-SaasApi -Method Post -Path "/as/auth/login" -Body @{ phone = $importPhone; password = $resetPassword }
     Assert-True (-not [string]::IsNullOrWhiteSpace($resetLogin.token)) "重置密码后无法登录"
+    $deletedImportMember = Invoke-SaasApi -Method Delete -Path "/us/members/$($importMember.id)" -Headers $adminH
+    $deletedImportMember2 = Invoke-SaasApi -Method Delete -Path "/us/members/$($importMember2.id)" -Headers $adminH
+    Assert-True ($deletedImportMember -eq $true -and $deletedImportMember2 -eq $true) "批量导入测试成员清理失败"
     $deletedMember = Invoke-SaasApi -Method Delete -Path "/us/members/$($newMember.id)" -Headers $adminH
     Assert-True ($deletedMember -eq $true) "测试成员清理失败"
     $deptDeleted = Invoke-SaasApi -Method Delete -Path "/us/departments/$deptId" -Headers $adminH
@@ -248,7 +258,7 @@ Run-Case "learning" "指派、课表课程名、学习上报、记录、进度" 
 
 Run-Case "points" "学习任务未全部完成时不计企业积分" {
     $dashboard = Invoke-SaasApi -Method Get -Path "/ds/dashboard/tenant?recentDays=7" -Headers $adminH
-    Assert-True ([long]$dashboard.totalPoints -eq 0) "学习任务未全部完成前不应加积分"
+    Assert-True ([long]$dashboard.totalPoints -eq $script:baselinePoints) "学习任务未全部完成前不应新增积分，基线=$script:baselinePoints，当前=$($dashboard.totalPoints)"
 }
 
 $questionId = $null
@@ -262,10 +272,10 @@ Run-Case "exam" "题库、组卷、答题、自动批阅、成绩、统计" {
     $submit = Invoke-SaasApi -Method Post -Path "/es/exams/$($script:examId)/submit" -Headers $employeeH -Body @{ duration = 30; details = @(@{ questionId = $script:questionId; answer = "1" }) }
     Assert-True ($submit.Count -eq 1 -and $submit[0].correct -eq $true) "考试自动批阅失败"
     $dashboard = Invoke-SaasApi -Method Get -Path "/ds/dashboard/tenant?recentDays=7" -Headers $adminH
-    Assert-True ([long]$dashboard.totalPoints -eq 1) "整条学习任务完成后企业总积分应增加 1 分"
+    Assert-True ([long]$dashboard.totalPoints -eq ($script:baselinePoints + 1)) "整条学习任务完成后企业总积分应增加 1 分，基线=$script:baselinePoints，当前=$($dashboard.totalPoints)"
     $null = Invoke-SaasApi -Method Post -Path "/ls/learning-records" -Headers $employeeH -Body @{ lessonId = $script:lessonId; sectionId = $script:videoSectionId; moment = 120; duration = 120; finished = $true }
     $dashboardAfterRepeat = Invoke-SaasApi -Method Get -Path "/ds/dashboard/tenant?recentDays=7" -Headers $adminH
-    Assert-True ([long]$dashboardAfterRepeat.totalPoints -eq 1) "重复提交同一课表项不应重复加分"
+    Assert-True ([long]$dashboardAfterRepeat.totalPoints -eq ($script:baselinePoints + 1)) "重复提交同一课表项不应重复加分，基线=$script:baselinePoints，当前=$($dashboardAfterRepeat.totalPoints)"
     $records = Invoke-SaasApi -Method Get -Path "/es/exams/records/my?pageNo=1&pageSize=20" -Headers $employeeH
     $record = $records.list | Where-Object { [string]$_.examId -eq [string]$script:examId } | Select-Object -First 1
     Assert-True ($null -ne $record) "考试记录未生成"
@@ -329,25 +339,42 @@ Run-Case "promotion" "优惠券发券、平台兑换码生成与企业核销" {
 }
 
 Run-Case "trade/pay" "订单、优惠券抵扣、预支付、回调、订阅、退款" {
-    $orderId = Invoke-SaasApi -Method Post -Path "/trs/orders" -Headers $adminH -Body @{ planId = $PlanId; seats = 5; months = 1; userCouponId = $script:userCouponId }
+    $currentSubscription = Invoke-SaasApi -Method Get -Path "/ts/subscriptions/current?tenantId=$TenantId" -Headers $adminH
+    Assert-True ($null -ne $currentSubscription -and [int]$currentSubscription.seats -gt 0) "创建支付测试订单前需要有效订阅"
+    $targetSeats = [int]$currentSubscription.seats + 5
+    $orderId = Invoke-SaasApi -Method Post -Path "/trs/orders" -Headers $adminH -Body @{ planId = $PlanId; seats = $targetSeats; months = 1; userCouponId = $script:userCouponId }
     $order = Invoke-SaasApi -Method Get -Path "/trs/orders/$orderId" -Headers $adminH
     Assert-True ([decimal]$order.discountAmount -gt 0) "优惠券未抵扣订单金额"
     $prepay = Invoke-SaasApi -Method Post -Path "/ps/pay/prepay" -Headers $adminH -Body @{ orderId = $orderId; channel = "mock" }
     Assert-True (-not [string]::IsNullOrWhiteSpace($prepay.tradeNo)) "预支付交易号为空"
     $paid = Invoke-SaasApi -Method Post -Path "/ps/pay/mock/callback" -Headers $adminH -Body @{ tradeNo = $prepay.tradeNo }
     Assert-True ($paid.status -eq 1) "模拟支付未成功"
-    $orderPaid = Invoke-SaasApi -Method Get -Path "/trs/orders/$orderId" -Headers $adminH
-    Assert-True ($orderPaid.status -eq 4) "订单支付后状态未完成"
+    $orderPaid = $null
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Seconds 1
+        $orderPaid = Invoke-SaasApi -Method Get -Path "/trs/orders/$orderId" -Headers $adminH
+        if ($orderPaid.status -eq 4) { break }
+    }
+    Assert-True ($orderPaid.status -eq 4) "支付回调未在期限内更新订单状态，status=$($orderPaid.status)"
     $subscription = Invoke-SaasApi -Method Get -Path "/ts/subscriptions/current?tenantId=$TenantId" -Headers $adminH
     Assert-True ($null -ne $subscription) "支付后订阅未生效"
+    Assert-True ([int]$subscription.seats -eq $targetSeats) "增席支付后订阅席位数不正确"
     $idempotent = Invoke-SaasApi -Method Post -Path "/ps/pay/mock/callback" -Headers $adminH -Body @{ tradeNo = $prepay.tradeNo }
     Assert-True ($idempotent.status -eq 1) "重复支付回调不幂等"
-    $refundId = Invoke-SaasApi -Method Post -Path "/ps/pay/refund" -Headers $adminH -Body @{ orderId = $orderId; amount = [decimal]$orderPaid.realAmount; reason = "全链路退款测试" }
+    $refundAmount = [decimal]::Parse([string]$orderPaid.realAmount, [System.Globalization.CultureInfo]::InvariantCulture)
+    $refundId = Invoke-SaasApi -Method Post -Path "/ps/pay/refund" -Headers $adminH -Body @{ orderId = $orderId; amount = $refundAmount; reason = "全链路退款测试" }
     Assert-True ($null -ne $refundId) "退款申请失败"
     $refundDone = Invoke-SaasApi -Method Put -Path "/ps/pay/refund/$refundId/audit" -Headers $adminH -Body @{ approved = $true }
     Assert-True ($refundDone -eq $true) "退款审核失败"
-    $orderRefunded = Invoke-SaasApi -Method Get -Path "/trs/orders/$orderId" -Headers $adminH
-    Assert-True ($orderRefunded.status -eq 5) "退款后订单状态未更新"
+    $orderRefunded = $null
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Seconds 1
+        $orderRefunded = Invoke-SaasApi -Method Get -Path "/trs/orders/$orderId" -Headers $adminH
+        if ($orderRefunded.status -eq 5) { break }
+    }
+    Assert-True ($orderRefunded.status -eq 5) "退款回调未在期限内更新订单状态，status=$($orderRefunded.status)"
+    $subscriptionAfterRefund = Invoke-SaasApi -Method Get -Path "/ts/subscriptions/current?tenantId=$TenantId" -Headers $adminH
+    Assert-True ([int]$subscriptionAfterRefund.seats -eq [int]$currentSubscription.seats) "增席订单退款后未恢复原席位数"
     $bills = Invoke-SaasApi -Method Get -Path "/ts/subscriptions/bills/page?tenantId=$TenantId&pageNo=1&pageSize=20" -Headers $adminH
     Assert-True ($null -ne $bills.list) "账单分页查询失败"
 }
