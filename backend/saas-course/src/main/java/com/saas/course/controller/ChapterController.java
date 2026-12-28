@@ -1,0 +1,57 @@
+package com.saas.course.controller;
+
+import com.saas.common.domain.R;
+import com.saas.course.domain.dto.ChapterFormDTO;
+import com.saas.course.domain.vo.ChapterVO;
+import com.saas.course.service.IChapterService;
+import io.swagger.annotations.Api;
+import io.swagger.annotations.ApiOperation;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.validation.Valid;
+import java.util.List;
+
+/**
+ * 章节接口：章节增删改，以及按课程查询章节（含小节）。
+ */
+@Api(tags = "课程章节")
+@RestController
+@RequestMapping("/chapters")
+@RequiredArgsConstructor
+public class ChapterController {
+
+    private final IChapterService chapterService;
+
+    @ApiOperation("创建章节")
+    @PostMapping
+    public R<Long> createChapter(@Valid @RequestBody ChapterFormDTO dto) {
+        return R.ok(chapterService.createChapter(dto));
+    }
+
+    @ApiOperation("编辑章节")
+    @PutMapping("/{id}")
+    public R<Boolean> updateChapter(@PathVariable("id") Long id, @Valid @RequestBody ChapterFormDTO dto) {
+        return R.ok(chapterService.updateChapter(id, dto));
+    }
+
+    @ApiOperation("删除章节")
+    @DeleteMapping("/{id}")
+    public R<Boolean> deleteChapter(@PathVariable("id") Long id) {
+        return R.ok(chapterService.deleteChapter(id));
+    }
+
+    @ApiOperation("查询课程的章节")
+    @GetMapping
+    public R<List<ChapterVO>> listByCourse(@RequestParam("courseId") Long courseId) {
+        return R.ok(chapterService.listByCourse(courseId));
+    }
+}

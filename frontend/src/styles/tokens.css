@@ -1,0 +1,78 @@
+/*
+ * 设计令牌：全站颜色、字体、圆角、动效的唯一来源。
+ * 风格参考 Apple 官网：近白底、单一强调色、克制阴影、大标题与宽松留白。
+ * 页面与组件只引用这里的变量，不直接写色值。
+ */
+@import "tailwindcss";
+
+@theme {
+  /* 基础色：页面底、卡片面、分隔线 */
+  --color-canvas: #f5f5f7;
+  --color-surface: #ffffff;
+  --color-hairline: #d2d2d7;
+  --color-divider: #e8e8ed;
+
+  /* 文字：主文字、次要文字、三级文字 */
+  --color-ink: #1d1d1f;
+  --color-ink-2: #6e6e73;
+  --color-ink-3: #86868b;
+
+  /* 强调色：仅用于主操作、选中态与关键数据 */
+  --color-accent: #0071e3;
+  --color-accent-hover: #0077ed;
+  --color-accent-press: #006edb;
+  --color-accent-soft: #e8f1fc;
+
+  /* 语义色：只用于状态标签与提示 */
+  --color-positive: #1f7a3c;
+  --color-positive-soft: #e9f6ee;
+  --color-caution: #9a5b00;
+  --color-caution-soft: #fdf3e1;
+  --color-danger: #d70015;
+  --color-danger-soft: #fdecee;
+
+  /* 字体：系统字体栈，中文优先 PingFang SC，无需加载外部字体文件 */
+  --font-sans: "SF Pro Display", "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* 圆角：内容面板 18px，控件 10px，胶囊按钮与标签 999px */
+  --radius-panel: 18px;
+  --radius-control: 10px;
+
+  /* 动效：统一缓动与时长，只用于反馈 */
+  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+}
+
+@layer base {
+  html,
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.022em;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #c7c7cc transparent;
+  }
+}

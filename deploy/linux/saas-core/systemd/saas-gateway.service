@@ -1,0 +1,22 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=SaaS Gateway
+After=docker.service network-online.target saas-tenant.service saas-user.service saas-auth.service saas-course.service
+Wants=docker.service network-online.target
+
+[Service]
+Type=simple
+User=saas
+Group=saas
+EnvironmentFile=-/etc/saas/core/saas-gateway.env
+WorkingDirectory=/opt/saas/core
+ExecStartPre=/bin/bash /opt/saas/core/scripts/wait-middleware.sh
+ExecStart=/usr/bin/java -Xms64m -Xmx256m -XX:MaxMetaspaceSize=160m -Xss512k -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m -XX:+UseSerialGC -Dspring.jmx.enabled=false -jar /opt/saas/core/app/saas-gateway.jar
+SuccessExitStatus=143
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

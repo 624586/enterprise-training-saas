@@ -1,0 +1,32 @@
+[Unit]
+Description=SaaS Zipkin Trace Collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=saas
+Group=saas
+WorkingDirectory=/opt/saas/core
+Environment=STORAGE_TYPE=mem
+Environment=MEM_MAX_SPANS=50000
+ExecStart=/usr/bin/java -Xms64m -Xmx160m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -jar /opt/saas/core/app/zipkin-server.jar --armeria.ports[0].ip=127.0.0.1 --armeria.ports[0].port=9411
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+MemoryMax=384M
+CPUQuota=50%
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

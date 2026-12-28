@@ -1,0 +1,139 @@
+/*
+ * Element Plus 主题：把组件变量映射到设计令牌，保证复杂控件（表格、表单、弹窗）
+ * 与自绘组件使用同一套颜色、圆角与字体。页面里不再写 .el-* 的局部覆盖。
+ */
+:root {
+  --el-color-primary: #0071e3;
+  --el-color-primary-light-3: #4d9bf0;
+  --el-color-primary-light-5: #8bbcf4;
+  --el-color-primary-light-7: #c5dcf9;
+  --el-color-primary-light-8: #dbe9fb;
+  --el-color-primary-light-9: #e8f1fc;
+  --el-color-primary-dark-2: #005bb8;
+
+  --el-color-success: #1f7a3c;
+  --el-color-warning: #9a5b00;
+  --el-color-danger: #d70015;
+  --el-color-info: #6e6e73;
+
+  --el-text-color-primary: #1d1d1f;
+  --el-text-color-regular: #1d1d1f;
+  --el-text-color-secondary: #6e6e73;
+  --el-text-color-placeholder: #86868b;
+  --el-border-color: #d2d2d7;
+  --el-border-color-light: #e8e8ed;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: #f5f5f7;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f5f5f7;
+
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+  --el-border-radius-round: 999px;
+  --el-font-family: var(--font-sans);
+  --el-font-size-base: 14px;
+  --el-component-size: 36px;
+}
+
+/* 输入框：白底、细边、聚焦时只用强调色描边 */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  box-shadow: 0 0 0 1px var(--color-hairline) inset !important;
+  background: var(--color-surface);
+  transition: box-shadow var(--duration-fast) var(--ease-apple);
+}
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 2px var(--color-accent) inset !important;
+}
+
+/* 数字输入去掉步进按钮后，按普通输入框左对齐 */
+.el-input-number.is-without-controls .el-input__inner {
+  text-align: left;
+}
+/* 按钮：胶囊形，主按钮为唯一的实心强调色 */
+.el-button {
+  border-radius: 999px;
+  font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease-apple), color var(--duration-fast) var(--ease-apple), transform var(--duration-fast) var(--ease-apple);
+}
+.el-button:active { transform: scale(0.98); }
+.el-button--primary {
+  --el-button-bg-color: var(--color-accent);
+  --el-button-border-color: var(--color-accent);
+  --el-button-hover-bg-color: var(--color-accent-hover);
+  --el-button-hover-border-color: var(--color-accent-hover);
+  --el-button-active-bg-color: var(--color-accent-press);
+  --el-button-active-border-color: var(--color-accent-press);
+}
+.el-button.is-text { border-radius: 8px; }
+
+/* 表格：无斑马纹、无表头底色，只用细分隔线 */
+.el-table {
+  --el-table-header-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-row-hover-bg-color: #f5f5f7;
+  --el-table-border-color: var(--color-divider);
+  --el-table-text-color: var(--color-ink);
+  --el-table-header-text-color: var(--color-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.el-table::before { display: none; }
+.el-table th.el-table__cell { font-size: 13px; font-weight: 500; padding: 12px 14px; }
+.el-table td.el-table__cell { padding: 14px; }
+
+/* 弹窗：大圆角，轻阴影，标题与内容留足间距 */
+.el-dialog { border-radius: var(--radius-panel); padding: 0; }
+.el-dialog__header { padding: 24px 28px 8px; margin: 0; }
+.el-dialog__body { padding: 16px 28px 8px; }
+.el-dialog__footer { padding: 16px 28px 24px; }
+.el-dialog__title { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.el-overlay { background: rgba(0, 0, 0, 0.32); backdrop-filter: saturate(180%) blur(8px); }
+
+/* 标签：低饱和底色，只表达状态 */
+.el-tag { height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 0; }
+.el-tag--success { --el-tag-bg-color: var(--color-positive-soft); --el-tag-text-color: var(--color-positive); }
+.el-tag--warning { --el-tag-bg-color: var(--color-caution-soft); --el-tag-text-color: var(--color-caution); }
+.el-tag--danger { --el-tag-bg-color: var(--color-danger-soft); --el-tag-text-color: var(--color-danger); }
+.el-tag--info { --el-tag-bg-color: #f0f0f2; --el-tag-text-color: var(--color-ink-2); }
+
+/* 进度条与分页 */
+.el-progress-bar__outer { background: var(--color-divider); }
+.el-progress-bar__inner { background: var(--color-accent); }
+.el-pagination { justify-content: flex-end; padding-top: 18px; }
+.el-pagination.is-background .el-pager li:not(.is-disabled).is-active { background: var(--color-accent); }
+
+/* 表单标签与消息 */
+.el-form-item__label { color: var(--color-ink); font-weight: 500; font-size: 13px; }
+.el-message { border-radius: var(--radius-control); }
+.el-message-box { border-radius: var(--radius-panel); }
+
+/* 考试答案选项：明确逐行左对齐，避免 Element Plus 默认组对齐造成错位 */
+.answer-option-group.el-radio-group,
+.answer-option-group.el-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+.answer-option-group > .el-radio,
+.answer-option-group > .el-checkbox {
+  box-sizing: border-box;
+  align-self: flex-start;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  white-space: normal;
+}
+
+/* 减少动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

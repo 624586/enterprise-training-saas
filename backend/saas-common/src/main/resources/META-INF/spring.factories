@@ -1,0 +1,5 @@
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.saas.common.config.CommonAutoConfiguration,\
+com.saas.common.config.MybatisPlusConfig,\
+com.saas.common.config.SwaggerConfig,\
+com.saas.common.config.JacksonConfig
