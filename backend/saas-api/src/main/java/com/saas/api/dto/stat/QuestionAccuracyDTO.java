@@ -8,6 +8,7 @@ import lombok.Data;
 @Data
 public class QuestionAccuracyDTO {
     private Long questionId;
+    private String questionName;
     private Long total;
     private Long correctCount;
     private Double accuracy;

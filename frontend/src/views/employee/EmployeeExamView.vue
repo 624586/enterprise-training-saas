@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useLearningStore } from '../../stores/learning'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, CheckCircle2, RotateCcw, XCircle } from 'lucide-vue-next'
 import { getExamBySection, submitExam } from '../../api/exam'
 import type { ExamResult, ExamTake } from '../../api/types'
@@ -23,6 +23,10 @@ const submitting = ref(false)
 const exam = ref<ExamTake | null>(null)
 const results = ref<ExamResult[] | null>(null)
 const startedAt = ref(Date.now())
+const elapsedSeconds = ref(0)
+const confirming = ref(false)
+let timerId: ReturnType<typeof setInterval> | undefined
+let timeoutHandled = false
 
 /** 单选、判断、主观题的答案。 */
 const singleAnswers = reactive<Record<string, string>>({})
@@ -35,6 +39,53 @@ const passed = computed(() => {
   if (!exam.value || !results.value) return false
   return totalScore.value * 100 >= (exam.value.totalScore || 0) * 60
 })
+const answeredCount = computed(() => {
+  if (!exam.value) return 0
+  return exam.value.questions.filter((question) => {
+    const id = String(question.id)
+    if (question.type === 2 || question.type === 3) return (multiAnswers[id] || []).length > 0
+    return Boolean(singleAnswers[id]?.trim())
+  }).length
+})
+const unansweredCount = computed(() => Math.max(0, (exam.value?.questions.length || 0) - answeredCount.value))
+const remainingSeconds = computed(() => {
+  const duration = exam.value?.duration || 0
+  return duration > 0 ? Math.max(0, duration - elapsedSeconds.value) : 0
+})
+
+function formatClock(seconds: number) {
+  const safe = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  const remainder = safe % 60
+  return hours > 0
+    ? `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+    : `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
+}
+
+function stopTimer() {
+  if (timerId) clearInterval(timerId)
+  timerId = undefined
+}
+
+function startTimer() {
+  stopTimer()
+  timeoutHandled = false
+  if (!exam.value) return
+  timerId = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - startedAt.value) / 1000)
+    elapsedSeconds.value = exam.value?.duration ? Math.min(exam.value.duration, elapsed) : elapsed
+    if (exam.value?.duration && remainingSeconds.value === 0 && !timeoutHandled && !results.value) {
+      timeoutHandled = true
+      stopTimer()
+      void submit(true)
+    }
+  }, 1000)
+}
+
+function jumpToQuestion(id: string) {
+  document.getElementById(`question-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 /** 选项字母，提交给后端的答案使用字母。 */
 function letter(index: number) {
@@ -48,22 +99,45 @@ function optionText(option: string) {
 
 /** 加载试卷。 */
 async function load() {
+  stopTimer()
   loading.value = true
+  exam.value = null
   try {
     exam.value = await getExamBySection(sectionId.value)
     results.value = null
     startedAt.value = Date.now()
+    elapsedSeconds.value = 0
     for (const key of Object.keys(singleAnswers)) delete singleAnswers[key]
     for (const key of Object.keys(multiAnswers)) delete multiAnswers[key]
+    startTimer()
+  } catch {
+    exam.value = null
   } finally {
     loading.value = false
   }
 }
 
 /** 组装答案并提交。 */
-async function submit() {
-  if (!exam.value) return
+async function submit(isTimeout = false) {
+  if (!exam.value || results.value || submitting.value) return
+  if (!isTimeout && unansweredCount.value > 0) {
+    confirming.value = true
+    try {
+      await ElMessageBox.confirm(
+        `还有 ${unansweredCount.value} 道题没有作答，仍要提交试卷吗？`,
+        '确认交卷',
+        { type: 'warning', confirmButtonText: '仍然交卷', cancelButtonText: '继续作答' },
+      )
+    } catch {
+      confirming.value = false
+      return
+    }
+    confirming.value = false
+    // 确认期间计时器可能已到期并自动交卷；避免重复提交。
+    if (results.value || submitting.value) return
+  }
   submitting.value = true
+  stopTimer()
   try {
     const details = exam.value.questions.map((question) => {
       let answer = ''
@@ -74,10 +148,12 @@ async function submit() {
       }
       return { questionId: String(question.id), answer }
     })
-    const duration = Math.max(0, Math.round((Date.now() - startedAt.value) / 1000))
+    const elapsed = Math.floor((Date.now() - startedAt.value) / 1000)
+    const duration = exam.value.duration > 0 ? Math.min(exam.value.duration, Math.max(elapsedSeconds.value, elapsed)) : Math.max(elapsedSeconds.value, elapsed)
+    elapsedSeconds.value = duration
     results.value = await submitExam(String(exam.value.id), { duration, details })
     learningStore.markChanged()
-    ElMessage.success('答卷已提交')
+    ElMessage.success(isTimeout ? '考试时间结束，答卷已自动提交' : '答卷已提交')
   } finally {
     submitting.value = false
   }
@@ -93,6 +169,8 @@ function backToCourse() {
 }
 
 onMounted(load)
+watch(sectionId, load)
+onBeforeUnmount(stopTimer)
 </script>
 
 <template>
@@ -107,6 +185,9 @@ onMounted(load)
     <template v-else-if="exam">
       <PageHeader :title="exam.name" :description="`共 ${exam.questions.length} 题，总分 ${exam.totalScore} 分`">
         <template #actions>
+          <StatusBadge v-if="!results && exam.duration > 0" :tone="remainingSeconds <= 60 ? 'danger' : 'neutral'">
+            剩余 {{ formatClock(remainingSeconds) }}
+          </StatusBadge>
           <StatusBadge v-if="results" :tone="passed ? 'positive' : 'danger'">
             {{ passed ? '已通过' : '未通过' }}
           </StatusBadge>
@@ -115,7 +196,22 @@ onMounted(load)
 
       <!-- 答题 -->
       <template v-if="!results">
-        <SurfacePanel v-for="(question, questionIndex) in exam.questions" :key="question.id" :title="`第 ${questionIndex + 1} 题 · ${question.score} 分`">
+        <SurfacePanel title="答题进度" :description="`已作答 ${answeredCount} / ${exam.questions.length} 题${confirming ? ' · 正在确认交卷' : ''}`">
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="(question, questionIndex) in exam.questions"
+              :key="question.id"
+              type="button"
+              class="grid size-9 place-items-center rounded-lg border text-sm font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              :class="(question.type === 2 || question.type === 3 ? (multiAnswers[String(question.id)] || []).length > 0 : Boolean(singleAnswers[String(question.id)]?.trim())) ? 'border-accent bg-accent-soft text-accent' : 'border-divider text-ink-2 hover:border-ink-3'"
+              :aria-label="`第 ${questionIndex + 1} 题${(question.type === 2 || question.type === 3 ? (multiAnswers[String(question.id)] || []).length > 0 : Boolean(singleAnswers[String(question.id)]?.trim())) ? '已作答' : '未作答'}`"
+              @click="jumpToQuestion(String(question.id))"
+            >{{ questionIndex + 1 }}</button>
+          </div>
+        </SurfacePanel>
+
+        <div v-for="(question, questionIndex) in exam.questions" :id="`question-${question.id}`" :key="question.id" class="scroll-mt-24">
+        <SurfacePanel :title="`第 ${questionIndex + 1} 题 · ${question.score} 分`">
           <p class="mb-4 text-[15px] leading-relaxed text-ink">{{ question.name }}</p>
 
           <el-radio-group v-if="question.type === 1 || question.type === 4" v-model="singleAnswers[String(question.id)]" class="answer-option-group flex flex-col items-start gap-2">
@@ -138,9 +234,10 @@ onMounted(load)
 
           <el-input v-else v-model="singleAnswers[String(question.id)]" type="textarea" :rows="3" placeholder="请输入作答内容" />
         </SurfacePanel>
+        </div>
 
         <div class="flex justify-end">
-          <el-button type="primary" size="large" :loading="submitting" @click="submit">提交试卷</el-button>
+          <el-button type="primary" size="large" :loading="submitting" :disabled="confirming" @click="submit(false)">提交试卷</el-button>
         </div>
       </template>
 
@@ -180,6 +277,7 @@ onMounted(load)
 
         <div class="flex justify-end gap-2">
           <el-button :icon="RotateCcw" @click="load">重新作答</el-button>
+          <el-button @click="router.push('/learn/exam-records')">考试记录</el-button>
           <el-button type="primary" @click="backToCourse">返回课程</el-button>
         </div>
       </template>

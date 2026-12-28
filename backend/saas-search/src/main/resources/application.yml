@@ -42,6 +42,16 @@ mybatis-plus:
     db-config:
       logic-delete-field: deleted
       id-type: assign_id
+saas:
+  search:
+    elasticsearch:
+      # 默认保留本地检索；设置 SAAS_SEARCH_ELASTICSEARCH_ENABLED=true 后连接 Elasticsearch 7.x。
+      enabled: ${SAAS_SEARCH_ELASTICSEARCH_ENABLED:false}
+      uri: ${SAAS_SEARCH_ELASTICSEARCH_URI:http://localhost:9200}
+      username: ${SAAS_SEARCH_ELASTICSEARCH_USERNAME:}
+      password: ${SAAS_SEARCH_ELASTICSEARCH_PASSWORD:}
+      connect-timeout-ms: ${SAAS_SEARCH_ELASTICSEARCH_CONNECT_TIMEOUT_MS:2000}
+      read-timeout-ms: ${SAAS_SEARCH_ELASTICSEARCH_READ_TIMEOUT_MS:5000}
 logging:
   pattern:
     level: "%5p [${spring.application.name:app},trace=%X{traceId:-},span=%X{spanId:-}]"

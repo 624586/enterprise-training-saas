@@ -263,6 +263,52 @@ export interface DepartmentCompletion {
   completionRate: number
 }
 
+export interface CompletionReport {
+  totalAssignments: number
+  completedAssignments: number
+  inProgressAssignments: number
+  overdueAssignments: number
+  completionRate: number
+  byCourse: CourseCompletion[]
+  byDepartment: DepartmentCompletion[]
+}
+
+export interface EmployeeProgress {
+  userId: string
+  name: string
+  departmentId?: string
+  departmentName?: string
+  assignedCount: number
+  completedCount: number
+  inProgressCount: number
+  completionRate: number
+  lastLearnTime?: string
+}
+
+export interface ScoreDistribution {
+  bucket: string
+  count: number
+}
+
+export interface QuestionAccuracy {
+  questionId: string
+  questionName?: string
+  total: number
+  correctCount: number
+  accuracy: number
+}
+
+export interface ExamStatistics {
+  totalRecords: number
+  participantCount: number
+  passCount: number
+  passRate: number
+  averageScore: number
+  correctRate: number
+  scoreDistribution: ScoreDistribution[]
+  questionAccuracy: QuestionAccuracy[]
+}
+
 export interface TenantDashboard {
   totalMembers: number
   activeMembers: number
@@ -542,10 +588,47 @@ export interface ExamResult {
   score: number
 }
 
+export interface ExamRecord {
+  id: string
+  examId: string
+  examName?: string
+  score: number
+  totalScore: number
+  duration: number
+  commitTime?: string
+  status: number
+}
+
+export interface InboxMessage {
+  id: string
+  title: string
+  content: string
+  type: number
+  readFlag: number
+  createTime?: string
+}
+
+export interface Notice {
+  id: string
+  title: string
+  content?: string
+  targetType: number
+  createBy?: string
+  createTime?: string
+  updateTime?: string
+}
+
+export interface ReminderResult {
+  type: number
+  total: number
+}
+
 export interface MediaFile {
   id: string
   name: string
   url: string
+  playbackUrl?: string
+  transcodeStatus?: string
   type?: string
   size?: number
   duration?: number

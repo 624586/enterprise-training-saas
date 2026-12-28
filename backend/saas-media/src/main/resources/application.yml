@@ -50,6 +50,14 @@ mybatis-plus:
 saas:
   media:
     upload-dir: ./uploads/media
+    # 私有源文件和播放密钥必须放在静态资源目录之外。
+    private-dir: ${SAAS_MEDIA_PRIVATE_DIR:./uploads/media-private}
+    transcode:
+      # 默认关闭；需要安装 FFmpeg 并设置随机播放签名密钥后再启用。
+      enabled: ${SAAS_MEDIA_TRANSCODE_ENABLED:false}
+      ffmpeg: ${SAAS_MEDIA_FFMPEG_BINARY:ffmpeg}
+      playback-secret: ${SAAS_MEDIA_PLAYBACK_SECRET:}
+      playback-url-ttl-seconds: ${SAAS_MEDIA_PLAYBACK_URL_TTL_SECONDS:300}
 logging:
   pattern:
     level: "%5p [${spring.application.name:app},trace=%X{traceId:-},span=%X{spanId:-}]"

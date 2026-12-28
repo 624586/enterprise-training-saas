@@ -9,6 +9,8 @@ import com.saas.common.utils.TenantContext;
 import com.saas.search.domain.vo.SearchResultVO;
 import com.saas.search.service.ISearchService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -16,14 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * 本地降级搜索实现。
- * <p>搜索数据来自课程服务的已发布课程索引，在本服务内存中打分排序。
- * 后续接入 Elasticsearch 后，可替换本类而不影响 Controller。</p>
- * <p>打分规则：课程名或小节名完全相等 100 分，包含关键字 60 分，课程简介包含 20 分。</p>
- */
+/** 搜索优先使用 Elasticsearch；未启用或发生故障时回落到本地检索。 */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SearchServiceImpl implements ISearchService {
 
     /** 完全匹配、部分匹配、简介匹配三档分值 */
@@ -35,6 +33,7 @@ public class SearchServiceImpl implements ISearchService {
     private static final int MAX_LIMIT = 100;
 
     private final CourseClient courseClient;
+    private final ObjectProvider<ElasticsearchCourseSearch> elasticsearchSearchProvider;
 
     @Override
     public List<SearchResultVO> search(String keyword, Integer limit) {
@@ -45,6 +44,23 @@ public class SearchServiceImpl implements ISearchService {
         int maxResults = resolveLimit(limit);
 
         List<CourseSearchDocDTO> courses = loadCourses();
+        ElasticsearchCourseSearch elasticsearchSearch = elasticsearchSearchProvider.getIfAvailable();
+        Long tenantId = TenantContext.getTenant();
+        if (elasticsearchSearch != null && tenantId != null && tenantId != 0) {
+            try {
+                return elasticsearchSearch.search(tenantId, courses, keyword.trim(), maxResults);
+            } catch (Exception e) {
+                // 搜索集群或索引暂不可用时，保留原有检索能力，不影响员工查看课程。
+                log.warn("Elasticsearch 搜索失败，回落到本地检索：{}", e.getClass().getSimpleName());
+            }
+        }
+
+        return searchLocally(courses, normalizedKeyword, maxResults);
+    }
+
+    private List<SearchResultVO> searchLocally(List<CourseSearchDocDTO> courses,
+                                               String normalizedKeyword,
+                                               int maxResults) {
         List<SearchResultVO> matches = new ArrayList<>();
         for (CourseSearchDocDTO course : courses) {
             collectCourseMatch(course, normalizedKeyword, matches);

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { BookOpen, LayoutGrid, LogOut, Menu, TrendingUp } from 'lucide-vue-next'
+import { Bell, BookOpen, ClipboardCheck, LayoutGrid, LogOut, Menu, TrendingUp } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useTenantStore } from '../stores/tenant'
+import { useMessagesStore } from '../stores/messages'
 import { resolveMediaUrl } from '../api/media'
 
 /** 员工学习端首页与企业管理端首页。 */
@@ -15,6 +16,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const tenantStore = useTenantStore()
+const messagesStore = useMessagesStore()
 /** 移动端导航抽屉是否展开。 */
 const mobileOpen = ref(false)
 
@@ -22,6 +24,8 @@ const mobileOpen = ref(false)
 const menuItems = [
   { path: EMPLOYEE_HOME, label: '学习首页', icon: LayoutGrid },
   { path: '/learn/courses', label: '我的课程', icon: BookOpen },
+  { path: '/learn/exam-records', label: '考试记录', icon: ClipboardCheck },
+  { path: '/learn/messages', label: '消息中心', icon: Bell },
   { path: '/learn/growth', label: '我的成长', icon: TrendingUp },
 ]
 
@@ -54,9 +58,15 @@ async function signOut() {
 onMounted(async () => {
   try {
     await tenantStore.loadTenants()
+    await messagesStore.refreshUnreadCount()
   } catch {
     // 忽略：请求层已给出提示
   }
+})
+
+watch(() => tenantStore.activeTenantId, () => {
+  messagesStore.setUnreadCount(0)
+  messagesStore.refreshUnreadCount()
 })
 </script>
 
@@ -102,6 +112,7 @@ onMounted(async () => {
         >
           <component :is="item.icon" :size="17" :stroke-width="1.8" :class="route.path === item.path ? 'text-accent' : 'text-ink-3 group-hover:text-ink-2'" />
           <span>{{ item.label }}</span>
+          <el-badge v-if="item.path === '/learn/messages' && messagesStore.unreadCount" :value="messagesStore.unreadCount" :max="99" class="ml-auto" />
         </button>
       </nav>
 

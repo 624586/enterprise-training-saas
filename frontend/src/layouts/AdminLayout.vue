@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Blocks, Building2, Clock3, CreditCard, LayoutGrid, LogOut, Megaphone, Menu, Network, Users } from 'lucide-vue-next'
+import { BarChart3, Blocks, Building2, Clock3, CreditCard, LayoutGrid, LogOut, Megaphone, Menu, MessageSquare, Network, Users } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/auth'
 import { useTenantStore } from '../stores/tenant'
 import { resolveMediaUrl } from '../api/media'
@@ -28,6 +28,8 @@ const menuItems = [
   { path: '/admin/employees', label: '员工', icon: Users },
   { path: ADMIN_COURSES, label: '课程', icon: Blocks },
   { path: '/admin/push', label: '推送', icon: Megaphone },
+  { path: '/admin/reports', label: '报表', icon: BarChart3 },
+  { path: '/admin/messages', label: '公告与提醒', icon: MessageSquare },
   { path: '/admin/billing', label: '订阅', icon: CreditCard },
 ]
 

@@ -22,6 +22,7 @@ const sectionVisible = ref(false)
 /** 视频来源：外部链接或本地上传 */
 const videoMode = ref<'url' | 'upload'>('url')
 const uploading = ref(false)
+const uploadTranscodeStatus = ref('')
 /** 外部链接视频时长（分钟），保存时换算为秒 */
 const durationMinutes = ref(0)
 const saving = ref(false)
@@ -62,6 +63,7 @@ function openSection(chapter: Chapter) {
   sectionForm.duration = 0
   videoMode.value = 'url'
   uploading.value = false
+  uploadTranscodeStatus.value = ''
   durationMinutes.value = 0
   sectionVisible.value = true
 }
@@ -86,9 +88,14 @@ async function handleUpload(options: UploadRequestOptions) {
     // 先读取本地视频时长，完成判定依赖它
     sectionForm.duration = await readVideoDuration(file)
     const media = await uploadMedia(file, 'video')
-    sectionForm.videoUrl = media.url
+    sectionForm.videoUrl = media.playbackUrl || media.url
+    uploadTranscodeStatus.value = media.transcodeStatus || ''
     durationMinutes.value = sectionForm.duration ? Math.round((sectionForm.duration / 60) * 10) / 10 : 0
-    ElMessage.success('视频已上传')
+    if (media.transcodeStatus === 'PROCESSING') {
+      ElMessage.success('视频已上传，正在后台转码和加密')
+    } else {
+      ElMessage.success('视频已上传')
+    }
   } finally {
     uploading.value = false
   }
@@ -377,6 +384,8 @@ onMounted(load)
               <el-button :loading="uploading">选择视频文件</el-button>
             </el-upload>
             <p v-if="sectionForm.videoUrl" class="break-all text-xs text-ink-3">已上传：{{ sectionForm.videoUrl }}</p>
+            <p v-if="uploadTranscodeStatus === 'PROCESSING'" class="text-xs text-ink-3">视频正在后台转码并加密；保存课程后，员工端会在转码完成时自动获得播放地址。</p>
+            <p v-else-if="uploadTranscodeStatus === 'FAILED'" class="text-xs text-danger">视频转码失败，请检查媒体服务的 FFmpeg 配置后重新上传。</p>
           </div>
         </el-form-item>
         <el-form-item v-if="sectionForm.type === 2" label="时长（秒）"><el-input-number v-model="sectionForm.duration" :min="0" :step="30" class="!w-40" /></el-form-item>

@@ -2,7 +2,7 @@
 # 用法（在 Compose 文件所在目录）：
 #   第一阶段（核心）： docker compose up -d mysql redis nacos rabbitmq
 #   第二阶段（按需）： docker compose up -d elasticsearch seata sentinel
-#   XXL-Job 尚未接入业务调度，单独放在 xxl-job profile 下并等待数据库表迁移
+#   XXL-Job 可选调度器：先应用迁移并配置令牌，再使用 --profile xxl-job 启动
 #   链路追踪（按需）： docker compose --profile tracing up -d zipkin
 #   查看：            docker compose ps
 #   日志：            docker compose logs -f <service>
@@ -112,7 +112,7 @@ services:
     mem_limit: 512m
 
   xxl-job:
-    image: xuxueli/xxl-job-admin:2.3.1
+    image: xuxueli/xxl-job-admin:2.4.1
     container_name: saas-xxl-job
     restart: unless-stopped
     profiles:
@@ -122,12 +122,13 @@ services:
         --spring.datasource.url=jdbc:mysql://mysql:3306/saas_platform?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
         --spring.datasource.username=saas_app
         --spring.datasource.password=${SAAS_DB_APP_PASSWORD:?Set SAAS_DB_APP_PASSWORD in deploy/.env}
+        --xxl.job.accessToken=${SAAS_XXL_JOB_ACCESS_TOKEN:-}
       TZ: Asia/Shanghai
     ports:
-      - "${SAAS_BIND_HOST:-127.0.0.1}:8080:8080"
+      - "${SAAS_BIND_HOST:-127.0.0.1}:${SAAS_XXL_JOB_PORT:-8080}:8080"
     depends_on:
       - mysql
-    mem_limit: 512m
+    mem_limit: 384m
 
   sentinel:
     image: bladex/sentinel-dashboard:1.8.6
@@ -138,7 +139,7 @@ services:
     environment:
       TZ: Asia/Shanghai
     ports:
-      - "127.0.0.1:8858:8858"
+      - "${SAAS_BIND_HOST:-127.0.0.1}:8858:8858"
     mem_limit: 512m
 
   zipkin:

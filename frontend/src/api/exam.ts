@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { Certificate, ExamForm, ExamResult, ExamTake, PageDTO, PageQuery, Question, QuestionForm } from './types'
+import type { Certificate, ExamForm, ExamRecord, ExamResult, ExamTake, PageDTO, PageQuery, Question, QuestionForm } from './types'
 
 // 考试域：证书查询（证书由正式考试通过后自动签发）
 
@@ -56,4 +56,14 @@ export function getExamForAuthoring(sectionId: string) {
 /** 提交答卷并返回批阅结果。 */
 export function submitExam(examId: string, data: { duration: number; details: Array<{ questionId: string; answer: string }> }) {
   return request<ExamResult[]>({ url: `/es/exams/${examId}/submit`, method: 'post', data })
+}
+
+/** 我的考试记录分页。 */
+export function getMyExamRecords(params: PageQuery) {
+  return request<PageDTO<ExamRecord>>({ url: '/es/exams/records/my', method: 'get', params })
+}
+
+/** 查看某次考试的逐题批阅结果。 */
+export function getExamRecordDetail(id: string) {
+  return request<ExamResult[]>({ url: `/es/exams/records/${id}`, method: 'get' })
 }

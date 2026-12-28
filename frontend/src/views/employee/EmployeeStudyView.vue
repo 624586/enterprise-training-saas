@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useLearningStore } from '../../stores/learning'
+import { useLearningStore } from '../../stores/learning'
+import type Hls from 'hls.js'
+
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, CheckCircle2, ClipboardCheck, PlayCircle } from 'lucide-vue-next'
-import { getCourse } from '../../api/course'
+import { getCourse } from '../../api/course'
+import { getMediaPlayback, resolveMediaUrl } from '../../api/media'
+
 import { getLesson, reportLearningRecord } from '../../api/learning'
 import type { CourseDetail, Lesson, Section } from '../../api/types'
 import PageHeader from '../../components/ui/PageHeader.vue'
@@ -21,7 +25,11 @@ const loading = ref(false)
 const lesson = ref<Lesson | null>(null)
 const course = ref<CourseDetail | null>(null)
 const currentSection = ref<Section | null>(null)
-const videoRef = ref<HTMLVideoElement>()
+const videoRef = ref<HTMLVideoElement>()
+const playbackMessage = ref('')
+let hlsPlayer: Hls | undefined
+let playbackLoadToken = 0
+
 /** 上次上报时间，用于节流，避免 timeupdate 频繁请求。 */
 let lastReportAt = 0
 /** 已上报完成的小节，避免重复上报。 */
@@ -81,6 +89,7 @@ async function load() {
 const videoKind = computed<'file' | 'bilibili' | 'page' | 'empty'>(() => {
   const url = currentSection.value?.videoUrl
   if (!url) return 'empty'
+  if (/\/mds\/media\/\d+\/playback(?:[?#]|$)/i.test(url)) return 'file'
   if (/\.(mp4|webm|ogg|ogv|mov|m3u8)(\?|#|$)/i.test(url)) return 'file'
   if (/bilibili\.com\/video\//i.test(url)) return 'bilibili'
   return 'page'
@@ -103,15 +112,119 @@ const embedUrl = computed(() => {
   }
 })
 
-/** 在浏览器新窗口打开原始地址。 *//** 切换小节后重新计时；文件视频只累计播放且页面可见的时间。 */function startDwell() {
+/** 切换小节后重新计时；文件视频只累计播放且页面可见的时间。 */
+function startDwell() {
   window.clearInterval(dwellTimer)
   dwellSeconds.value = 0
-  videoIsPlaying = false  dwellTimer = window.setInterval(() => {
-    const video = videoRef.value    const activelyPlaying = videoKind.value !== 'file'      || (videoIsPlaying && Boolean(video && !video.paused && !video.ended))    if (document.visibilityState === 'visible' && activelyPlaying) {      dwellSeconds.value++
+  videoIsPlaying = false
+  dwellTimer = window.setInterval(() => {
+    const video = videoRef.value
+    const activelyPlaying = videoKind.value !== 'file'
+      || (videoIsPlaying && Boolean(video && !video.paused && !video.ended))
+    if (document.visibilityState === 'visible' && activelyPlaying) {
+      dwellSeconds.value++
     }
   }, 1000)
 }
-/** 视频实际开始播放后开始累计时间。 */function onVideoPlaying() {  videoIsPlaying = true}/** 暂停、缓冲或拖动进度时停止累计；保留已观看时间。 */function stopVideoDwell() {  videoIsPlaying = false}/** 拖动进度结束后，若视频仍在播放则恢复累计。 */function onVideoSeeked() {  const video = videoRef.value  videoIsPlaying = Boolean(video && !video.paused && !video.ended)}
+
+/** 视频实际开始播放后开始累计时间。 */
+function onVideoPlaying() {
+  videoIsPlaying = true
+}
+
+/** 暂停、缓冲或拖动进度时停止累计；保留已观看时间。 */
+function stopVideoDwell() {
+  videoIsPlaying = false
+}
+
+/** 清理上一小节的 HLS 请求和媒体缓冲。 */
+function destroyHlsPlayer() {
+  playbackLoadToken++
+  hlsPlayer?.destroy()
+  hlsPlayer = undefined
+}
+
+function playbackStatusText(status: string) {
+  if (status === 'PROCESSING' || status === 'NOT_STARTED') return '视频正在转码和加密，请稍后重新打开本节。'
+  if (status === 'FAILED') return '视频转码失败，请联系企业管理员检查媒体服务配置。'
+  if (status === 'DISABLED') return '视频加密播放尚未启用，请联系平台管理员。'
+  return '暂时无法获取视频播放地址，请稍后重试。'
+}
+
+/** 受控视频使用短期签名 HLS 地址；旧 MP4 和外部 HLS 链接继续按原地址播放。 */
+async function attachVideo() {
+  const loadToken = ++playbackLoadToken
+  hlsPlayer?.destroy()
+  hlsPlayer = undefined
+  playbackMessage.value = ''
+  if (videoRef.value) {
+    videoRef.value.pause()
+    videoRef.value.removeAttribute('src')
+    videoRef.value.load()
+  }
+  await nextTick()
+
+  const section = currentSection.value
+  const video = videoRef.value
+  if (!section || section.type !== 1 || videoKind.value !== 'file' || !video) return
+
+  const rawUrl = section.videoUrl
+  if (!rawUrl) return
+  let sourceUrl = rawUrl
+  const managedId = rawUrl.match(/\/mds\/media\/(\d+)\/playback(?:[?#]|$)/i)?.[1]
+  if (managedId) {
+    try {
+      const playback = await getMediaPlayback(managedId)
+      if (loadToken !== playbackLoadToken) return
+      if (playback.status !== 'READY' || !playback.url) {
+        playbackMessage.value = playbackStatusText(playback.status)
+        return
+      }
+      sourceUrl = playback.url
+    } catch {
+      if (loadToken === playbackLoadToken) playbackMessage.value = '无法获取视频播放地址，请稍后重试。'
+      return
+    }
+  }
+
+  if (loadToken !== playbackLoadToken) return
+  const resolvedUrl = resolveMediaUrl(sourceUrl)
+  const isHls = /\.m3u8(?:[?#]|$)/i.test(resolvedUrl)
+  if (isHls && video.canPlayType('application/vnd.apple.mpegurl')) {
+    video.src = resolvedUrl
+    return
+  }
+  if (isHls) {
+    const HlsModule = await import('hls.js')
+    if (loadToken !== playbackLoadToken) return
+    const HlsPlayer = HlsModule.default
+    if (HlsPlayer.isSupported()) {
+      const player = new HlsPlayer({ enableWorker: true, lowLatencyMode: false })
+      hlsPlayer = player
+      player.on(HlsPlayer.Events.ERROR, (_event, data) => {
+        if (!data.fatal || loadToken !== playbackLoadToken) return
+        playbackMessage.value = '视频加载失败，请检查播放文件或稍后重试。'
+        player.destroy()
+        if (hlsPlayer === player) hlsPlayer = undefined
+      })
+      player.loadSource(resolvedUrl)
+      player.attachMedia(video)
+      return
+    }
+    playbackMessage.value = '当前浏览器不支持 HLS 视频播放。'
+    return
+  }
+  video.src = resolvedUrl
+}
+
+/** 拖动进度结束后，若视频仍在播放则恢复累计。 */
+function onVideoSeeked() {
+  const video = videoRef.value
+  videoIsPlaying = Boolean(video && !video.paused && !video.ended)
+}
+
+/** 在浏览器新窗口打开原始地址。 */
+
 function openExternal() {
   const url = currentSection.value?.videoUrl
   if (url) window.open(url, '_blank', 'noopener')
@@ -128,9 +241,6 @@ function selectSection(section: Section) {
   currentSection.value = section
   startDwell()
   lastReportAt = 0
-  if (videoRef.value) {
-    videoRef.value.load()
-  }
 }
 
 /** 上报学习进度。 */
@@ -177,7 +287,16 @@ function onTimeUpdate() {
 function onEnded() {  videoIsPlaying = false  report(true)
 }
 
-onUnmounted(() => window.clearInterval(dwellTimer))
+watch(
+  () => `${currentSection.value?.id || ''}:${currentSection.value?.videoUrl || ''}`,
+  () => { void attachVideo() },
+  { flush: 'post' },
+)
+
+onUnmounted(() => {
+  window.clearInterval(dwellTimer)
+  destroyHlsPlayer()
+})
 
 onMounted(load)
 </script>
@@ -227,13 +346,20 @@ onMounted(load)
 
         <SurfacePanel v-if="currentSection" :title="currentSection.name">
           <template v-if="currentSection.type === 1">
+            <p v-if="playbackMessage" class="mb-3 rounded-[10px] bg-canvas px-4 py-3 text-sm text-ink-2">{{ playbackMessage }}</p>
+
             <video
               v-if="videoKind === 'file'"
               ref="videoRef"
-              :src="currentSection.videoUrl"
               class="aspect-video w-full rounded-[12px] bg-black"
               controls
-              @playing="onVideoPlaying"              @pause="stopVideoDwell"              @waiting="stopVideoDwell"              @stalled="stopVideoDwell"              @seeking="stopVideoDwell"              @seeked="onVideoSeeked"              @timeupdate="onTimeUpdate"
+              @playing="onVideoPlaying"
+              @pause="stopVideoDwell"
+              @waiting="stopVideoDwell"
+              @stalled="stopVideoDwell"
+              @seeking="stopVideoDwell"
+              @seeked="onVideoSeeked"
+              @timeupdate="onTimeUpdate"
               @ended="onEnded"
             />
             <div v-else-if="videoKind === 'bilibili'" class="aspect-video w-full overflow-hidden rounded-[12px] bg-black">

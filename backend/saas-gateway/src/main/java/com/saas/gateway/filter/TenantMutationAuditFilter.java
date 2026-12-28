@@ -63,10 +63,14 @@ public class TenantMutationAuditFilter implements GlobalFilter, Ordered {
             "/es/questions/**",
             "/es/exams/**",
             "/trs/orders/**",
+            "/ps/pay/refund/**",
             "/prs/coupons/**",
             "/prs/exchange-codes/redeem",
             "/push/tasks/**",
-            "/ms/notices/**"
+            "/ms/notices/**",
+            "/mds/media/**",
+            "/rs/comments/**",
+            "/rs/reports/**"
     );
 
     private static final List<String> EXCLUDED_PATHS = Arrays.asList(
@@ -79,7 +83,10 @@ public class TenantMutationAuditFilter implements GlobalFilter, Ordered {
     private static final List<String> SENSITIVE_READ_PATHS = Arrays.asList(
             "/us/members/page",
             "/us/members/options",
-            "/ds/reports/employees"
+            "/ds/reports/employees",
+            "/ts/subscriptions/invoices/page",
+            "/ps/pay/refund/page",
+            "/rs/reports/page"
     );
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();

@@ -45,3 +45,18 @@ mybatis-plus:
 logging:
   pattern:
     level: "%5p [${spring.application.name:app},trace=%X{traceId:-},span=%X{spanId:-}]"
+saas:
+  job:
+    enabled: ${SAAS_XXL_JOB_ENABLED:false}
+xxl:
+  job:
+    admin:
+      addresses: ${SAAS_XXL_JOB_ADMIN_ADDRESSES:}
+    access-token: ${SAAS_XXL_JOB_ACCESS_TOKEN:}
+    executor:
+      appname: ${SAAS_XXL_JOB_PAY_EXECUTOR_APPNAME:saas-pay-executor}
+      address: ${SAAS_XXL_JOB_PAY_EXECUTOR_ADDRESS:}
+      ip: ${SAAS_XXL_JOB_PAY_EXECUTOR_IP:}
+      port: ${SAAS_XXL_JOB_PAY_EXECUTOR_PORT:9998}
+      logpath: ${SAAS_XXL_JOB_PAY_EXECUTOR_LOG_PATH:./logs/xxl-job/pay}
+      logretentiondays: ${SAAS_XXL_JOB_LOG_RETENTION_DAYS:30}

@@ -467,17 +467,26 @@ public class ExamServiceImpl extends ServiceImpl<ExamMapper, Exam> implements IE
                         .eq(ExamRecord::getEmployeeId, employeeId)
                         .orderByDesc(ExamRecord::getCommitTime));
 
+        List<Long> examIds = new ArrayList<>();
+        for (ExamRecord record : page.getRecords()) {
+            examIds.add(record.getExamId());
+        }
+        Map<Long, Exam> examById = examIds.isEmpty()
+                ? Collections.emptyMap()
+                : toMap(baseMapper.selectBatchIds(examIds), Exam::getId);
+
         List<ExamRecordVO> records = new ArrayList<>();
         for (ExamRecord record : page.getRecords()) {
-            records.add(toExamRecordVO(record));
+            records.add(toExamRecordVO(record, examById.get(record.getExamId())));
         }
         return new PageDTO<>(page.getTotal(), page.getPages(), records);
     }
 
-    private ExamRecordVO toExamRecordVO(ExamRecord record) {
+    private ExamRecordVO toExamRecordVO(ExamRecord record, Exam exam) {
         ExamRecordVO vo = new ExamRecordVO();
         vo.setId(record.getId());
         vo.setExamId(record.getExamId());
+        vo.setExamName(exam == null ? null : exam.getName());
         vo.setScore(record.getScore());
         vo.setTotalScore(record.getTotalScore());
         vo.setDuration(record.getDuration());
@@ -642,11 +651,17 @@ public class ExamServiceImpl extends ServiceImpl<ExamMapper, Exam> implements IE
         stat.setCorrectRate(rate(correctCount, details.size()));
 
         List<QuestionAccuracyDTO> questionStats = new ArrayList<>();
+        List<Long> questionIds = new ArrayList<>(countsByQuestion.keySet());
+        Map<Long, Question> questionById = questionIds.isEmpty()
+                ? Collections.emptyMap()
+                : toMap(questionMapper.selectBatchIds(questionIds), Question::getId);
         for (Map.Entry<Long, long[]> entry : countsByQuestion.entrySet()) {
             long total = entry.getValue()[0];
             long correct = entry.getValue()[1];
             QuestionAccuracyDTO dto = new QuestionAccuracyDTO();
             dto.setQuestionId(entry.getKey());
+            Question question = questionById.get(entry.getKey());
+            dto.setQuestionName(question == null ? null : question.getName());
             dto.setTotal(total);
             dto.setCorrectCount(correct);
             dto.setAccuracy(rate(correct, total));
@@ -690,6 +705,11 @@ public class ExamServiceImpl extends ServiceImpl<ExamMapper, Exam> implements IE
      */
     @Override
     public List<ExamResultVO> recordDetail(Long recordId) {
+        Long employeeId = UserContext.getUser();
+        ExamRecord record = examRecordMapper.selectById(recordId);
+        if (employeeId == null || record == null || !employeeId.equals(record.getEmployeeId())) {
+            throw new BizException("考试记录不存在");
+        }
         List<ExamRecordDetail> details = examRecordDetailMapper.selectList(new LambdaQueryWrapper<ExamRecordDetail>()
                 .eq(ExamRecordDetail::getExamRecordId, recordId));
         if (details.isEmpty()) {

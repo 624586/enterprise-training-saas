@@ -17,5 +17,7 @@ public class MediaVO {
     private String type;
     private Long size;
     private Integer duration;
+    private String playbackUrl;
+    private String transcodeStatus;
     private LocalDateTime createTime;
 }

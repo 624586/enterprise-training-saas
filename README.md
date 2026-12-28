@@ -11,6 +11,7 @@
 - **学习推送**：支持按企业成员、部门或指定名单创建推送任务，并查看执行进度。
 - **考试与证书**：题库、组卷、答题、自动批阅、成绩记录和通过考试后的证书。
 - **企业积分**：员工完成学习任务后累计企业积分，企业端汇总展示。
+- **搜索与视频**：搜索 API 可选接入 Elasticsearch；视频可选通过 FFmpeg 转为 AES-128 加密 HLS，并由员工端播放器播放。
 - **订阅与计费**：席位订阅、订单、模拟支付、退款和账单；支持优惠券、兑换码及发票申请处理。
 - **平台运营**：企业入驻审核、平台账号、兑换码、运营数据与关键操作审计。
 - **消息与互动**：站内消息、公告、提醒、评论、点赞、举报和私信。
@@ -69,6 +70,7 @@ flowchart LR
 - Maven 3.8 或更新版本
 - Node.js 22 和 npm
 - Docker Compose v2
+- FFmpeg（可选；仅启用视频转码时需要）
 - 建议使用独立的本地开发数据库和测试账号
 
 ### 1. 配置并启动中间件
@@ -85,6 +87,12 @@ Copy-Item .\deploy\docker-compose.env.example .\deploy\.env
 
 ```powershell
 docker compose --env-file .\deploy\.env -f .\deploy\docker-compose.yml up -d mysql redis nacos rabbitmq
+```
+
+Elasticsearch 是可选依赖，需要时单独启动：
+
+```powershell
+docker compose --env-file .\deploy\.env -f .\deploy\docker-compose.yml up -d elasticsearch
 ```
 
 首次启动时，使用 MySQL 客户端在**空的本地开发数据库**中执行：
@@ -123,7 +131,7 @@ npm ci
 npm run dev
 ```
 
-前端默认地址为 `http://localhost:5173`。Vite 会将 `/api` 请求代理到网关，并将媒体文件请求代理到媒体服务。`frontend/.env.local` 是本机配置，不要提交。
+前端默认地址为 `http://localhost:5173`。Vite 会将 `/api` 请求代理到网关；本地静态媒体路径也可由网关转发到媒体服务。`frontend/.env.local` 是本机配置，不要提交。
 
 ### 4. 构建前端
 
@@ -153,14 +161,16 @@ pwsh -File .\deploy\test-full.ps1 -BaseUrl http://localhost:10010
 - Docker Compose 中间件定义：`deploy/docker-compose.yml`
 - Linux 服务部署脚本与 systemd 模板：`deploy/linux/saas-core/`
 - API 回归脚本：`deploy/test-*.ps1`
+- 运维域配置、审计、限流熔断、Outbox、XXL-Job 和 Zipkin 指引：[运维域开发说明](deploy/运维域开发说明.md)
+- Elasticsearch 与 FFmpeg 可选功能开关及配置：[搜索与视频处理开发配置](deploy/搜索与视频处理开发配置.md)
 
 迁移脚本应根据目标数据库当前版本逐项选择并执行；不要在生产数据上直接运行测试数据或未经核对的迁移。
 
 ## 当前边界
 
 - 支付使用模拟流程，未接入微信支付、支付宝等真实渠道。
-- 媒体文件使用本地存储，尚未接入对象存储、CDN 或视频转码服务。
-- 搜索目前使用本地降级实现，尚未接入 Elasticsearch 业务检索链路。
+- 媒体文件仍使用本地存储，未接入对象存储或 CDN；FFmpeg 转码和 AES-128 HLS 为可选开发能力，默认关闭。
+- Elasticsearch 搜索为可选开发能力，默认关闭；未启用或发生故障时使用本地检索。
 - 企业发票流程为人工登记或驳回，未连接税务开票平台。
 - 项目面向开发与演示场景；正式部署前需自行完成安全、数据保护、容量和恢复方案评估。
 

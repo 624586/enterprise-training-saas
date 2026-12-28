@@ -7,11 +7,16 @@ import type { MediaFile } from './types'
 export function resolveMediaUrl(url?: string | null) {
   if (!url) return ''
   if (/^https?:\/\//i.test(url)) return url
-  if (url.startsWith('/mds/files/')) {
+  if (url.startsWith('/mds/files/') || url.startsWith('/mds/media/')) {
     const apiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
     return `${apiBase}${url}`
   }
   return url
+}
+
+/** 为已转码视频获取绑定当前企业的短期 HLS 播放地址。 */
+export function getMediaPlayback(id: string) {
+  return request<MediaPlayback>({ url: `/mds/media/${id}/playback`, method: 'get' })
 }
 
 /** 上传媒体文件，type 默认 video。 */
@@ -25,4 +30,10 @@ export function uploadMedia(file: File, type = 'video') {
     data: form,
     headers: { 'Content-Type': 'multipart/form-data' },
   })
+}
+
+export interface MediaPlayback {
+  status: string
+  url?: string
+  expiresAt?: number
 }

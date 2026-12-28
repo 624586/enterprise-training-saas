@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 public class ExamRecordVO {
     private Long id;
     private Long examId;
+    private String examName;
     private Integer score;
     private Integer totalScore;
     private Integer duration;

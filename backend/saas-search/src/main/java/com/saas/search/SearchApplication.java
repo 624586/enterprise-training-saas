@@ -7,7 +7,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 
 /**
  * 搜索服务启动类。
- * <p>当前使用课程服务数据做本地降级检索，后续可替换为 Elasticsearch。</p>
+ * <p>可选使用 Elasticsearch 7.x；未启用或搜索集群不可用时自动回落到本地检索。</p>
  */
 @SpringBootApplication(exclude = DataSourceAutoConfiguration.class)
 @EnableFeignClients(basePackages = "com.saas.api.client")

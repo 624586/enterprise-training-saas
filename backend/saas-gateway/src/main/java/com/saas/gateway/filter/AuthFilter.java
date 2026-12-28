@@ -54,6 +54,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
             "/swagger-resources/**",
             "/webjars/**",
             "/mds/files/**",
+            "/mds/media/*/playback/manifest",
+            "/mds/media/*/playback/key",
             "/favicon.ico"
     );
 
@@ -64,7 +66,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
             "/as/auth/**",
             "/as/permissions/current",
             "/us/members/join",
-            "/us/members/my-tenants"
+            "/us/members/my-tenants",
+            "/mds/media/*/playback"
     );
 
     /** 平台专属路径，无论是否携带 tenant-id 都走平台角色校验。 */

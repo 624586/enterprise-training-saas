@@ -6,7 +6,6 @@ import com.saas.tenant.mapper.SubscriptionMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,8 +14,7 @@ import java.time.ZoneId;
 
 /**
  * 租户到期处理任务。
- * <p>每天 Asia/Shanghai 凌晨 1:10 执行：到期企业标记为欠费，到期的生效订阅标记为到期。
- * 生产环境可替换为 XXL-Job 统一调度。</p>
+ * <p>到期企业标记为欠费，到期的生效订阅标记为到期。调度入口由本地定时器或 XXL-Job 适配器调用。</p>
  */
 @Slf4j
 @Component
@@ -38,7 +36,6 @@ public class TenantExpiryJob {
     @Value("${saas.tenant.expiry-time-zone:Asia/Shanghai}")
     private String expiryTimeZone;
 
-    @Scheduled(cron = "0 10 1 * * ?", zone = "${saas.tenant.expiry-time-zone:Asia/Shanghai}")
     @Transactional
     public void expireTenants() {
         LocalDateTime now = LocalDateTime.now(ZoneId.of(expiryTimeZone));

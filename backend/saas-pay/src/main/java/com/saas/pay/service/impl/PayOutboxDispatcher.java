@@ -11,7 +11,6 @@ import com.saas.pay.domain.po.PayOutboxMessage;
 import com.saas.pay.service.IPayOutboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -39,21 +38,23 @@ public class PayOutboxDispatcher {
     }
 
     /** 轮询数据库，确保进程重启或投递器故障后仍能恢复消息。 */
-    @Scheduled(fixedDelayString = "${saas.pay.outbox.poll-interval-ms:5000}")
-    public void dispatchDueMessages() {
+    public int dispatchDueMessages() {
+        int attempted = 0;
+        int failed = 0;
         for (int i = 0; i < MAX_MESSAGES_PER_POLL; i++) {
-            PayOutboxMessage message;
-            try {
-                message = payOutboxService.claimNextDue();
-            } catch (Exception e) {
-                log.warn("领取支付回调消息失败: {}", safeMessage(e));
-                return;
-            }
+            PayOutboxMessage message = payOutboxService.claimNextDue();
             if (message == null) {
-                return;
+                break;
             }
-            deliver(message);
+            attempted++;
+            if (!deliver(message)) {
+                failed++;
+            }
         }
+        if (failed > 0) {
+            throw new IllegalStateException("本轮有 " + failed + " 条支付回调消息投递失败，已安排后续重试");
+        }
+        return attempted;
     }
 
     private void dispatchById(Long messageId) {
@@ -67,7 +68,7 @@ public class PayOutboxDispatcher {
         }
     }
 
-    private void deliver(PayOutboxMessage message) {
+    private boolean deliver(PayOutboxMessage message) {
         try {
             if (PayOutboxMessage.TYPE_PAYMENT_SUCCESS.equals(message.getEventType())) {
                 PaymentCallbackDTO callback = deserialize(message.getPayload(), PaymentCallbackDTO.class);
@@ -85,6 +86,7 @@ public class PayOutboxDispatcher {
                 throw new IllegalStateException("未知的支付回调消息类型");
             }
             payOutboxService.complete(message);
+            return true;
         } catch (Exception e) {
             try {
                 payOutboxService.markRetry(message, safeMessage(e));
@@ -93,6 +95,7 @@ public class PayOutboxDispatcher {
             }
             log.warn("支付回调消息投递失败，消息 ID {}，将在退避后重试: {}",
                     message.getId(), safeMessage(e));
+            return false;
         }
     }
 

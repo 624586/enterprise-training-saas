@@ -54,6 +54,14 @@ const isSeatReduction = computed(() => Boolean(hasActiveSubscription.value && su
   && form.seats < subscription.value.seats))
 const selectedCoupon = computed(() => coupons.value.find((coupon) => coupon.id === form.userCouponId))
 
+/** 根据优惠券类型显示减免金额或折扣折数。 */
+function couponBenefit(coupon: TenantCoupon) {
+  if (coupon.type === 1) return `减 ${money(coupon.discount)}`
+  const raw = Number(coupon.discount || 0)
+  const fold = raw > 1 ? raw : raw * 10
+  return `${Number.isInteger(fold) ? fold.toFixed(0) : fold.toFixed(1)} 折`
+}
+
 /** 实时估算原价：增加席位按剩余期限折算，其余情况按席位与月数计价。 */
 const estimatedSubtotal = computed(() => {
   const unitPrice = pricing.value?.unitPricePerYear || 0
@@ -69,8 +77,11 @@ const estimatedSubtotal = computed(() => {
 const estimatedDiscount = computed(() => {
   const coupon = selectedCoupon.value
   const amount = estimatedSubtotal.value
-  if (!coupon || amount <= 0 || amount < Number(coupon.threshold || 0)) return 0
-  if (coupon.type === 1) return Math.min(amount, Number(coupon.discount || 0))
+  if (!coupon || amount <= 0) return 0
+  if (coupon.type === 1) {
+    if (amount < Number(coupon.threshold || 0)) return 0
+    return Math.min(amount, Number(coupon.discount || 0))
+  }
   const raw = Number(coupon.discount || 0)
   const rate = raw > 1 ? raw / 10 : raw
   return Math.min(amount, amount * (1 - rate))
@@ -319,7 +330,7 @@ onMounted(load)
           <label v-if="coupons.length && !isSeatReduction" class="flex flex-col gap-1.5">
             <span class="text-[13px] text-ink-2">企业学习订阅券</span>
             <el-select v-model="form.userCouponId" clearable placeholder="不使用优惠券" class="!w-full">
-              <el-option v-for="coupon in coupons" :key="coupon.id" :label="`${coupon.name} · 减 ${money(coupon.discount)}`" :value="coupon.id" />
+              <el-option v-for="coupon in coupons" :key="coupon.id" :label="`${coupon.name} · ${couponBenefit(coupon)}`" :value="coupon.id" />
             </el-select>
           </label>
           <div class="flex items-end justify-between gap-4 md:justify-end">
